@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New networking entry</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>body{font:17px system-ui;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#222);margin:24px auto;padding:20px;max-width:500px}label{display:block;margin:20px 0 12px}input,select,textarea,button{box-sizing:border-box;width:100%;padding:14px;font:inherit;margin-bottom:14px}button{cursor:pointer}section[hidden]{display:none}.error{color:#b22222}</style></head>
+<body><h1>New entry</h1><p id="progress">Question 1 of 3</p><form id="form">
+<section><label for="name">What is the balak’s name?</label><input id="name" maxlength="150" required><button type="button" id="next-name">Next</button></section>
+<section hidden><label for="group">Which group is he in?</label><select id="group"><option value="">Choose a group</option><option>Shisu Mandal</option><option>Group 1</option><option>Group 2</option><option>Group 3</option></select><button type="button" id="next-group">Next</button><button type="button" class="back">Back</button></section>
+<section hidden><label for="discussion">What did you talk about?</label><textarea id="discussion" maxlength="2500" rows="6"></textarea><button type="submit" id="save">Save entry</button><button type="button" class="back">Back</button></section></form><p id="error" class="error" role="alert"></p>
+<script>
+const tg=window.Telegram?.WebApp, sections=[...document.querySelectorAll('section')],fields=['name','group','discussion'].map(id=>document.getElementById(id)),error=document.getElementById('error');let step=0;
+tg?.ready();tg?.expand();
+function show(n){step=n;sections.forEach((s,i)=>s.hidden=i!==n);document.getElementById('progress').textContent=`Question ${n+1} of 3`;error.textContent='';fields[n].focus()}
+function next(){if(!fields[step].value.trim()){error.textContent='Please answer this question.';return}show(step+1)}
+document.getElementById('next-name').onclick=next;document.getElementById('next-group').onclick=next;document.querySelectorAll('.back').forEach(b=>b.onclick=()=>show(step-1));
+document.getElementById('form').onsubmit=e=>{e.preventDefault();if(step<2){next();return}if(fields.some(f=>!f.value.trim())){error.textContent='Please complete all questions.';return}const session=new URLSearchParams(location.search).get('session');if(!tg||!/^\w{32}$/.test(session||'')){error.textContent='Open a fresh form using New entry in your Telegram bot.';return}const payload=JSON.stringify({session,name:fields[0].value.trim(),group:fields[1].value,discussion:fields[2].value.trim()});if(new TextEncoder().encode(payload).length>4096){error.textContent='Please shorten your notes to fit Telegram’s submission limit.';return}try{tg.sendData(payload);document.getElementById('save').disabled=true}catch(err){error.textContent='Could not send. Please try again.'}};
+</script></body></html>
