@@ -1,0 +1,44 @@
+name: Import prepared project source
+
+on:
+  push:
+    paths:
+      - .github/workflows/import-source.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Expand the reviewed source snapshot and commit the project files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone "https://github.com/${GITHUB_REPOSITORY}.git" project
+          cd project
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          archives = list(Path('.').glob('*.zip'))
+          if len(archives) != 1:
+              raise SystemExit('Expected exactly one reviewed source archive')
+          archive = archives[0]
+          with zipfile.ZipFile(archive) as bundle:
+              for name in bundle.namelist():
+                  path = Path(name)
+                  if path.is_absolute() or '..' in path.parts or '.git' in path.parts or '.github' in path.parts:
+                      raise SystemExit('Unsafe archive path')
+              bundle.extractall('.')
+          archive.unlink()
+          Path('.github/workflows/import-source.yml').unlink()
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m "Publish reviewed project source and setup instructions"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" push origin HEAD:main
